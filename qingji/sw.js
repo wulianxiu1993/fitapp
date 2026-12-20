@@ -1,27 +1,47 @@
 const prefix = 'qingji-shell:' + new URL(self.registration.scope).pathname + ':'
-const version = prefix + '1'
-const files = ['./','./index.html','./app.js','./app.css','./mark.svg','./manifest.webmanifest','./apple.png','./icon-192.png','./icon-512.png']
-const paths = new Set(files.map(x=>new URL(x,self.registration.scope).pathname))
+const version = prefix + '2'
+const root = self.registration.scope
+const app = new URL('mobile.html',root).href
+const routes = new Set(['','index.html','mobile.html'].map(p=>new URL(p,root).href))
+const assets = new Set(['mark.svg','manifest.webmanifest','apple.png','icon-192.png','icon-512.png'].map(p=>new URL(p,root).href))
 self.addEventListener('install', event => event.waitUntil((async()=>{
   const cache = await caches.open(version)
-  await Promise.all(files.map(async url=>{
-    const res = await fetch(url,{cache:'reload',redirect:'error'})
-    if (!res.ok) throw Error('未能缓存应用')
-    if ((url==='./'||url==='./index.html') && !(await res.clone().text()).includes('晴记 · 日常记录')) throw Error('应用页面未完整加载')
-    await cache.put(url,res)
-  }))
+  const res = await fetch(app,{cache:'no-store',redirect:'error'})
+  if (!res.ok || !(await res.clone().text()).includes('<!--qingji-complete-v2-->')) throw Error('未能获取完整页面')
+  await cache.put(app,res)
   await self.skipWaiting()
 })()))
 self.addEventListener('activate', e=>e.waitUntil((async()=>{
-  for (const k of await caches.keys()) if(k.startsWith(prefix) && k!==version) await caches.delete(k)
   await self.clients.claim()
+  for (const k of await caches.keys()) if(k.startsWith(prefix) && k!==version) await caches.delete(k)
+  const cache = await caches.open(version)
+  await Promise.allSettled([...assets].map(async url=>{
+    const res=await fetch(url,{cache:'no-cache',redirect:'error'})
+    if(res.ok && !res.headers.get('content-type')?.includes('text/html'))await cache.put(url,res)
+  }))
 })()))
+self.addEventListener('message', e=>{
+ if(e.data!=='offline-status'||!e.ports[0])return
+ e.waitUntil((async()=>{
+   if(await (await caches.open(version)).match(app))e.ports[0].postMessage('ready')
+ })())
+})
 self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url)
-  if(e.request.method!=='GET'||u.origin!==location.origin||!paths.has(u.pathname))return
+  if(e.request.method!=='GET'||u.origin!==location.origin)return
   u.search=''
+  const main=routes.has(u.href)
+  if(!main&&!assets.has(u.href))return
   e.respondWith((async()=>{
-    try { return await fetch(e.request) }
-    catch { return (await (await caches.open(version)).match(u.href))||Response.error() }
+    const cache=await caches.open(version)
+    const cached=await cache.match(main?app:u.href)
+    if(cached)return cached
+    if(!main)return fetch(e.request)
+    const res=await fetch(app,{cache:'no-store',redirect:'error'})
+    if(res.ok && (await res.clone().text()).includes('<!--qingji-complete-v2-->')){
+      await cache.put(app,res.clone()).catch(()=>{})
+      return res
+    }
+    return fetch(e.request)
   })())
 })

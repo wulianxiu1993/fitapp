@@ -275,11 +275,12 @@ function historyPage(){
 function menu(act,icon,title,desc=''){
  return `<button class="menurow" data-act="${act}">${ico(icon,21)}<span>${title}${desc?'<small>'+desc+'</small>':''}</span>${ico('right',18)}</button>`
 }
+let offlineState='正在准备离线启动…'
 function settings(){
  const n=new Set(Object.keys(rows).map(k=>k.slice(0,10))).size
  return `<div class="slim"><div class="rowTitle"><h1>更多</h1></div>
  <div class="sectionlist">
- <section class="card"><h2>使用晴记</h2>
+ <section class="card"><h2>使用晴记</h2><p class="muted" id="offline-state" role="status">${offlineState}</p>
  ${menu('install','phone','添加到手机主屏幕')}${menu('guide','book','评分标准','每段只记最痒的一刻')}${menu('how','info','时段与提醒','夜间按开始日期归档')}${menu('calendar','cal','手机日历提醒','可选，每天 09:00 和 21:00 提醒记录')}
  </section>
  <section class="card"><h2>我的记录</h2><p class="muted">本机有 ${n} 天记录。清理网站数据、换浏览器或换设备前，请先导出备份。</p>
@@ -427,4 +428,41 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSlot
 setInterval(updateSlot,60000)
 if(!canWrite)warn('无法读取本机存储。请在正常浏览模式下使用，当前更改可能丢失。')
 render()
-if('serviceWorker' in navigator && location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
+function offlineLabel(value){
+ offlineState=value
+ if($('#offline-state'))$('#offline-state').textContent=value
+}
+async function offlineStartup(){
+ if (!('serviceWorker' in navigator)||location.protocol==='file:'){
+  offlineLabel('当前入口不支持离线启动')
+  return
+ }
+ const sw=navigator.serviceWorker
+ const timer=setTimeout(()=>offlineLabel('离线启动尚未就绪，请联网后重新打开'),15000)
+ function probe(){
+  if(!sw.controller)return
+  const channel=new MessageChannel()
+  channel.port1.onmessage=e=>{
+   if(e.data==='ready'){
+    clearTimeout(timer)
+    offlineLabel('离线启动已就绪')
+   }
+   channel.port1.close()
+  }
+  sw.controller.postMessage('offline-status',[channel.port2])
+ }
+ sw.addEventListener('controllerchange',probe)
+ probe()
+ try{
+  const registration=await sw.register('./sw.js',{updateViaCache:'none'})
+  if(registration.active)probe()
+  await sw.ready
+  probe()
+ }catch{
+  if(!sw.controller){
+   clearTimeout(timer)
+   offlineLabel('离线启动尚未就绪，请联网后重新打开')
+  }
+ }
+}
+offlineStartup()
