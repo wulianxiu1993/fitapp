@@ -64,7 +64,15 @@ function sea(p){
  <rect fill="url(#mist)" width="1000" height="190"/>
  </svg>`
 }
-const scale=['完全不痒','特意留意才感觉到','轻微，容易忽略','偶尔想挠，容易忍住','明显，但还能专心','想挠，需要主动克制','很难忽略，容易分心','很难忍受，影响做事或入睡','几乎无法专心，迫切想止痒','接近忍耐极限，注意力全在痒上','能想象的最严重瘙痒']
+// Phrase boundaries allow natural line breaks on small screens.
+const scorePhrases=[
+ ['完全不痒'],['特意留意','才感觉到'],['轻微，','容易忽略'],
+ ['偶尔想挠，','容易忍住'],['明显，','但还能专心'],['想挠，','需要主动克制'],
+ ['很难忽略，','容易分心'],['很难忍受，','影响做事或入睡'],
+ ['几乎无法专心，','迫切想止痒'],['接近忍耐极限，','注意力全在痒上'],
+ ['能想象的','最严重瘙痒']
+]
+const scale=scorePhrases.map(parts=>parts.join(''))
 const periods=['白天','晚间','夜间'], hours=['09:00–18:00','18:00–21:00','21:00–次日 09:00'], pIcons=['sun','sunset','moon']
 const questions={
  scratch:['抓挠',['没有','有','不清楚']],rub:['清洗时揉搓',['没有','有','未清洗']],
@@ -166,7 +174,9 @@ function scores(){
  const v=row().score
  return scale.concat(['记不清']).map((txt,j)=>{
  const x=j===11?'?':j
- return `<button class="point" data-score="${x}" aria-pressed="${v===x}" aria-label="${j===11?'记不清':x+'分，'+txt}">${j===11?'记不清':j}</button>`
+ const parts=scorePhrases[j]||[txt]
+ const label=parts.map(part=>`<span>${part}</span>`).join('')
+ return `<button class="point" data-score="${x}" aria-pressed="${v===x}" aria-label="${j===11?'记不清':x+'分，'+txt}"><b aria-hidden="true">${x}</b><span class="pointText">${label}</span></button>`
  }).join('')
 }
 function scoreTip(){
@@ -187,9 +197,8 @@ function logPage(){
  <div class="column">
  <section class="card rating">
  <div class="title"><h2>最痒时有几分？</h2><button class="textbtn" data-act="guide">${ico('book',17)}评分标准</button></div>
- <div class="rangeInfo"><span>0 完全不痒</span><span>10 最痒</span></div>
- <div class="points" role="group" aria-label="最高痒感">${scores()}</div>
  <div class="scoreTip" aria-live="polite">${scoreTip()}</div>
+ <div class="points" role="group" aria-label="最高痒感">${scores()}</div>
  </section>
  <section class="card lines"><h2>皮肤状态</h2>${line('skin')}${line('scratch')}${line('rub')}${night?line('wake'):''}</section>
  </div>

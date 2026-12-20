@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-q/BMlsznvM2cx3+1ok7L15Rvh08iq89TTG4kZcTeHV4='; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-8SuHiFT5RMIK0MwiyTsfWdvEOLNvIWdmiWCrc9ioPyk='; worker-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f3f7fa">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -64,14 +64,17 @@ main.wrap{padding-bottom:calc(32px + env(safe-area-inset-bottom))}
 .title{min-height:32px}
 .textbtn{font-size:.9rem;font-weight:550;color:var(--accent);min-height:38px}
 .title .textbtn{margin:-3px 0}
-.rangeInfo{margin:16px 1px 10px;display:flex;align-items:center;gap:12px;font-size:.81rem;color:var(--sub)}
-.rangeInfo:before{content:'';height:5px;border-radius:5px;flex:1;order:1;background:linear-gradient(90deg,#69bcaf,#f1d38b 52%,#de7b64)}
-.rangeInfo span:last-child{order:2}
-.points{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
-.point{font-size:1.3rem;font-weight:600;border:1px solid #dae5eb;background:#f7fafc;height:53px;font-variant-numeric:tabular-nums}
-.point:last-child{font-size:.78rem;font-weight:500;color:var(--sub)}
+.points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.point{justify-content:flex-start;text-align:left;gap:8px;padding:7px 9px;min-height:58px;font-size:.9rem;line-height:1.38;border:1px solid #dae5eb;background:#f8fafc}
+.point b{flex:0 0 31px;line-height:31px;border-radius:10px;text-align:center;font-size:1.1rem;color:#165d62;background:#daf1ee;font-variant-numeric:tabular-nums}
+.point:nth-child(n+5) b{color:#885411;background:#ffefce}
+.point:nth-child(n+8) b{color:#963c27;background:#ffe4da}
+.point:last-child b{color:#506475;background:#e5ecf1}
+.pointText{min-width:0;line-break:strict}
+.pointText span{display:inline-block;max-width:100%}
 .point[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent);box-shadow:0 3px 8px #12637930}
-.scoreTip{color:var(--sub);text-align:center;font-size:.9rem;padding:13px 0 0;min-height:35px}
+.point[aria-pressed=true] b{background:white;color:var(--accent)}
+.scoreTip{color:var(--sub);font-size:.9rem;margin:4px 0 13px;min-height:1.55em}
 .scoreTip b{margin-right:8px;color:var(--accent)}
 .line{padding:14px 0;border-bottom:1px solid #edf1f3}
 .line:last-child{border:0;padding-bottom:0}
@@ -150,6 +153,8 @@ dialog::backdrop{background:#142c4266;backdrop-filter:blur(2px)}
  .chip{padding:0 10px}
  .card{padding:18px}
  .points{gap:6px}
+ .point{padding:7px;gap:6px;font-size:.875rem}
+ .point b{flex-basis:28px;line-height:30px}
  .layout,.column{gap:12px}
  .sky .art{width:940px;right:-44px}
  .sky:after{position:absolute;inset:0;content:'';background:linear-gradient(90deg,#d6eef2,transparent 66%);z-index:-1}
@@ -181,10 +186,8 @@ dialog::backdrop{background:#142c4266;backdrop-filter:blur(2px)}
  .slot{padding:12px 0}
  .layout{display:flex;flex-direction:column;margin-top:14px}
  .card{padding:17px;border-radius:18px}
- .point{height:47px;font-size:1.2rem}
- .point:last-child{font-size:.75rem}
- .rangeInfo{margin:12px 0 10px}
- .scoreTip{font-size:.875rem}
+ .point{min-height:52px;padding:5px 6px}
+ .scoreTip{font-size:.875rem;margin:3px 0 10px}
  .line{gap:4px}
  .chip{min-height:42px;font-size:.91rem;padding:0 13px}
  .choices{gap:6px}
@@ -203,12 +206,15 @@ dialog::backdrop{background:#142c4266;backdrop-filter:blur(2px)}
  .card{padding:14px}
  .chip{padding:0 8px;font-size:.87rem}
  .line>span{font-size:.93rem}
- .point:last-child{font-size:.75rem}
  .slot small{font-size:.75rem}
- .choices,.points{gap:4px}
+ .choices{gap:4px}
  .segment button{width:48px}
  .slot span{font-size:.92rem}
  .slot b{min-width:17px}
+}
+@media(max-width:367px){
+ .points{grid-template-columns:minmax(0,1fr)}
+ .point{min-height:46px;gap:10px;padding:6px 9px;font-size:.91rem}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -290,7 +296,15 @@ function sea(p){
  <rect fill="url(#mist)" width="1000" height="190"/>
  </svg>`
 }
-const scale=['完全不痒','特意留意才感觉到','轻微，容易忽略','偶尔想挠，容易忍住','明显，但还能专心','想挠，需要主动克制','很难忽略，容易分心','很难忍受，影响做事或入睡','几乎无法专心，迫切想止痒','接近忍耐极限，注意力全在痒上','能想象的最严重瘙痒']
+// Phrase boundaries allow natural line breaks on small screens.
+const scorePhrases=[
+ ['完全不痒'],['特意留意','才感觉到'],['轻微，','容易忽略'],
+ ['偶尔想挠，','容易忍住'],['明显，','但还能专心'],['想挠，','需要主动克制'],
+ ['很难忽略，','容易分心'],['很难忍受，','影响做事或入睡'],
+ ['几乎无法专心，','迫切想止痒'],['接近忍耐极限，','注意力全在痒上'],
+ ['能想象的','最严重瘙痒']
+]
+const scale=scorePhrases.map(parts=>parts.join(''))
 const periods=['白天','晚间','夜间'], hours=['09:00–18:00','18:00–21:00','21:00–次日 09:00'], pIcons=['sun','sunset','moon']
 const questions={
  scratch:['抓挠',['没有','有','不清楚']],rub:['清洗时揉搓',['没有','有','未清洗']],
@@ -392,7 +406,9 @@ function scores(){
  const v=row().score
  return scale.concat(['记不清']).map((txt,j)=>{
  const x=j===11?'?':j
- return `<button class="point" data-score="${x}" aria-pressed="${v===x}" aria-label="${j===11?'记不清':x+'分，'+txt}">${j===11?'记不清':j}</button>`
+ const parts=scorePhrases[j]||[txt]
+ const label=parts.map(part=>`<span>${part}</span>`).join('')
+ return `<button class="point" data-score="${x}" aria-pressed="${v===x}" aria-label="${j===11?'记不清':x+'分，'+txt}"><b aria-hidden="true">${x}</b><span class="pointText">${label}</span></button>`
  }).join('')
 }
 function scoreTip(){
@@ -413,9 +429,8 @@ function logPage(){
  <div class="column">
  <section class="card rating">
  <div class="title"><h2>最痒时有几分？</h2><button class="textbtn" data-act="guide">${ico('book',17)}评分标准</button></div>
- <div class="rangeInfo"><span>0 完全不痒</span><span>10 最痒</span></div>
- <div class="points" role="group" aria-label="最高痒感">${scores()}</div>
  <div class="scoreTip" aria-live="polite">${scoreTip()}</div>
+ <div class="points" role="group" aria-label="最高痒感">${scores()}</div>
  </section>
  <section class="card lines"><h2>皮肤状态</h2>${line('skin')}${line('scratch')}${line('rub')}${night?line('wake'):''}</section>
  </div>
@@ -693,6 +708,6 @@ async function offlineStartup(){
 }
 offlineStartup()
 </script>
-<!--qingji-complete-v3-->
+<!--qingji-complete-v4-->
 </body>
 </html>
