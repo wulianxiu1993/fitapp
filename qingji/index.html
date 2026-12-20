@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f3f7fa">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="晴记">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>晴记 · 日常记录</title>
+<link rel="icon" href="./mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./apple.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./app.css">
+</head>
+<body>
+<header><div class="bar wrap">
+<button class="brand bare" data-act="home" aria-label="晴记，回到当前时段"><img src="./mark.svg" width="34" height="34" alt="">晴记</button>
+<nav aria-label="主菜单" id="nav"></nav>
+<button class="bare status" data-act="privacy" id="status"></button>
+</div></header>
+<div id="error" role="alert" hidden></div>
+<main class="wrap" id="main"></main>
+<dialog id="dialog" aria-labelledby="modalTitle"><div class="dialoghead"><h2 id="modalTitle"></h2><button aria-label="关闭" class="bare square" data-act="close" id="close"></button></div><div id="detail"></div></dialog>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>请开启 JavaScript 后再使用晴记。</noscript>
+<script src="./app.js"></script>
+</body>
+</html>
