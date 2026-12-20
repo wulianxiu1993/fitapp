@@ -84,6 +84,16 @@ textarea::placeholder{color:#647889}
 .actions>*{flex:1;padding:0 10px}
 .foot,.nightline{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--sub);font-size:.82rem}
 .foot{padding-top:20px}
+.savebar{position:sticky;bottom:14px;z-index:4;margin:16px 0 0 auto;display:flex;align-items:center;gap:16px;max-width:480px;padding:11px 16px;background:#fff;border-radius:17px;border:1px solid var(--line);box-shadow:0 4px 24px #163e551a}
+.saveInfo{display:flex;flex:1;flex-direction:column;font-size:.93rem;line-height:1.4}
+.saveInfo small{font-size:.82rem;color:var(--accent)}
+.saveInfo .unsaved{color:#9a530d}
+.savebar .primary{min-width:130px;font-size:1rem}
+.savebar .primary:disabled{background:#d9e7ea;color:#4d6974;opacity:1}
+.savebar .textbtn{min-height:44px;padding:0 6px}
+.leaveActions{display:grid;gap:10px}
+.leaveActions .textbtn{color:#993b2f}
+#note,.point,.chip{scroll-margin-bottom:160px}
 .nightline{margin:15px 0 -4px}
 .recall{margin-top:12px;color:var(--accent);background:#e2eff3;min-height:42px;gap:8px;width:100%;font-size:.9rem}
 .empty{text-align:center;padding:36px 16px;margin-top:18px}
@@ -156,6 +166,10 @@ dialog::backdrop{background:#142c4266;backdrop-filter:blur(2px)}
  nav button{flex-direction:column;gap:3px;font-size:.8rem;width:28%;min-height:53px;padding:0}
  nav [aria-current=page]{background:none}
  nav button svg{width:23px;height:23px}
+ .savebar{margin:12px -14px -33px;border-radius:0;max-width:none;gap:10px;padding:9px 16px;bottom:calc(63px + env(safe-area-inset-bottom));box-shadow:0 -4px 14px #163e550c;border-width:1px 0 0}
+ .savebar .primary{min-width:36%;padding:0 13px}
+ .savebar .textbtn{padding:0 4px}
+ main:has(.savebar) ~ #toast{bottom:calc(148px + env(safe-area-inset-bottom))}
  .sky{height:147px}
  .sky .art{width:655px;right:-30px}
  .sky:after{background:linear-gradient(90deg,#d6eef2 8%,#d6eef2e6 24%,transparent 65%)}
@@ -183,6 +197,9 @@ dialog::backdrop{background:#142c4266;backdrop-filter:blur(2px)}
 }
 @media(max-width:375px){
  .wrap{padding-left:10px;padding-right:10px}
+ .savebar{margin-left:-10px;margin-right:-10px;padding:8px 10px;gap:6px}
+ .savebar .primary{padding:0 8px;font-size:.94rem}
+ .saveInfo{font-size:.86rem}
  .bar{padding-left:14px;padding-right:14px}
  .sky .art{width:574px;right:-29px}
  .sky{height:137px}

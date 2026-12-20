@@ -82,7 +82,9 @@ const questions={
  stool:['大便情况',['成形','软黏','偏干','稀便','未排便']],after:['便后更痒',['没有','有','不确定']]
 }
 const key='qingji.records.1'
-let rows={},pending=false,page='log',period=nowSlot().i,date=nowSlot().date,span=7,liveHint=false
+let rows={},page='log',period=nowSlot().i,date=nowSlot().date,span=7
+// Only a confirmed save can move a draft into history, reports and backups.
+let draft=null,afterSave=null
 function today(d=new Date()){return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(v=>('0'+v).slice(v>1000?-4:-2)).join('-')}
 function toDate(s){return new Date(s+'T12:00:00')}
 function move(s,n){const d=toDate(s);d.setDate(d.getDate()+n);return today(d)}
@@ -92,6 +94,14 @@ function short(s){return +s.slice(5,7)+'/'+ +s.slice(-2)}
 function week(s){return '周'+'日一二三四五六'[toDate(s).getDay()]}
 function id(s=date,i=period){return s+'_'+i}
 function row(s=date,i=period){return rows[id(s,i)]||{}}
+function formRow(){return draft?.fields??row()}
+function startDraft(){
+ if(!draft)draft={slot:id(),base:JSON.stringify(row()),fields:{...row()}}
+}
+function dirty(){return !!draft&&JSON.stringify(draft.fields)!==draft.base}
+function hasInput(){
+ return Object.entries(formRow()).some(([field,value])=>field!=='note'||value.trim())
+}
 function clean(s){return String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")}
 function num(v){return Number.isInteger(v)&&v>=0&&v<=10}
 function valid(data){
@@ -118,20 +128,62 @@ function read(){
 let canWrite=read()
 function status(){
  const s=$('#status')
- s.innerHTML=ico(!canWrite||pending?'info':liveHint?'check':'lock',16)+(!canWrite||pending?'未保存':liveHint?'已存本机':'仅存本机')
+ s.innerHTML=ico(!canWrite?'info':'lock',16)+(!canWrite?'存储异常':'仅存本机')
+ const bar=$('#savebar')
+ if(!bar)return
+ const saved=!!rows[id()],editing=!!draft,changed=dirty()
+ const state=changed?'未保存':editing&&saved?'修改中':saved?'已记录':'待记录'
+ const label=saved?'保存修改':'记录'
+ bar.innerHTML=`<div class="saveInfo" aria-live="polite"><b>${short(date)} ${periods[period]}</b><small class="${changed?'unsaved':''}">${state}</small></div>
+ ${editing?'<button class="textbtn" data-act="cancelEdit">'+(saved?'取消修改':'取消')+'</button>':''}
+ ${saved&&!editing?`<button class="primary" data-act="edit">${ico('log',18)}修改记录</button>`:
+ `<button class="primary" data-act="save" ${!changed||!hasInput()?'disabled':''}>${ico('check',19)}${label}</button>`}`
+ const remove=$('[data-act="remove"]')
+ if(remove)remove.disabled=!saved||editing
 }
-function persist(){
+function persist(next){
  if(canWrite)try{
- localStorage.setItem(key,JSON.stringify(rows));pending=false;warn('');liveHint=true;status();return true
+ localStorage.setItem(key,JSON.stringify(next));rows=next;warn('');return true
  }catch{}
- pending=true;warn('本机存储不可用，当前改动未保存。请先在「更多」里导出备份，勿关闭页面。');status();return false
+ warn('本机存储不可用，未保存。请保持页面打开，检查可用存储空间后重试。')
+ toast('保存失败，请勿关闭页面');return false
 }
 function change(field,value){
- const r={...row()}
+ startDraft()
+ const r=draft.fields
  if(value==null||value===''||(Array.isArray(value)&&!value.length))delete r[field]
  else r[field]=value
- if(Object.keys(r).length)rows[id()]=r;else delete rows[id()]
- persist()
+ status()
+}
+function discard(){
+ draft=null;afterSave=null
+ if(canWrite)warn('')
+ render()
+}
+function saveRecord(next=null,force=false){
+ if(!draft||draft.slot!==id()||!dirty()||!hasInput())return
+ canWrite=read()
+ if(canWrite&&!force&&JSON.stringify(row())!==draft.base){
+  afterSave=next
+  modal('这条记录已经更新','<p>其他页面修改过这个时段。要用当前填写的内容覆盖本机记录吗？</p><div class="actions"><button class="plain" data-act="close">继续编辑</button><button class="primary" data-act="overwrite">确认覆盖</button></div>')
+  return
+ }
+ const saved=!!rows[id()]
+ if(!persist({...rows,[id()]:{...draft.fields}}))return
+ draft=null;afterSave=null
+ toast(periods[period]+(saved?'记录已更新':'记录已保存'))
+ render()
+ if(next)next()
+}
+function leaveForm(next){
+ if(!dirty()){
+  if(draft)discard()
+  return next()
+ }
+ afterSave=next
+ modal('还有内容没保存',`<p>${nice(date)}${periods[period]}的改动尚未保存。${hasInput()?'':'要删除整条记录，请先取消修改，再点「清空本时段」。'}</p>
+ <div class="leaveActions">${hasInput()?'<button class="primary" data-act="saveLeave">保存并继续</button>':''}
+ <button class="plain" data-act="close">继续填写</button><button class="textbtn" data-act="discardLeave">放弃改动</button></div>`)
 }
 let timer
 function toast(msg){
@@ -163,7 +215,7 @@ function hero(){
  <div class="slots" id="slots">${tabLabels()}</div>`
 }
 function chips(f){
- const opts=questions[f][1],v=row()[f]
+ const opts=questions[f][1],v=formRow()[f]
  return opts.map((x,j)=>`<button class="chip" data-field="${f}" data-option="${j}" aria-pressed="${Array.isArray(v)?v.includes(x):v===x}">${x}</button>`).join('')
 }
 function line(f){
@@ -171,7 +223,7 @@ function line(f){
  return `<div class="line ${f==='skin'||f==='stool'?'long':''}"><span>${title}${f==='skin'?'<small>可多选</small>':''}</span><div role="group" aria-label="${title}" id="f-${f}" class="choices">${chips(f)}</div></div>`
 }
 function scores(){
- const v=row().score
+ const v=formRow().score
  return scale.concat(['记不清']).map((txt,j)=>{
  const x=j===11?'?':j
  const parts=scorePhrases[j]||[txt]
@@ -180,7 +232,7 @@ function scores(){
  }).join('')
 }
 function scoreTip(){
- const v=row().score
+ const v=formRow().score
  return num(v)?`<b>${v} 分</b>${scale[v]}`:v==='?'?'已标记为记不清，不计入均值':'选这个时段最痒一刻的分数'
 }
 function logPage(){
@@ -206,10 +258,11 @@ function logPage(){
  <section class="card lines"><h2>日常护理</h2>${night?'<p class="muted drug">早间抹药请记在次日「白天」，晚间抹药记在当天「晚间」。</p>':line(period===0?'morning':'evening')+'<p class="muted drug">按医嘱记录，已停药可选「无需涂」。</p>'}
  ${line('stool')}${line('after')}</section>
  <section class="card"><label for="note" class="title"><h2>随手记</h2><span class="muted">可选</span></label>
- <textarea id="note" rows="3" maxlength="300" placeholder="例如，便后更痒，涂药后从 6 分降到 2 分。">${clean(row().note||'')}</textarea>
- <div class="actions"><button class="primary" data-act="daily">${ico('copy',18)}当日摘要</button><button class="plain" data-act="remove">清空本时段</button></div></section>
- </div></div>`}
- <p class="foot">${ico('lock',14)}点选自动保存在本机，未选项留空</p>`
+ <textarea id="note" rows="3" maxlength="300" placeholder="例如，便后更痒，涂药后从 6 分降到 2 分。">${clean(formRow().note||'')}</textarea>
+ <div class="actions"><button class="plain" data-act="daily">${ico('copy',18)}当日摘要</button><button class="plain" data-act="remove">清空本时段</button></div></section>
+ </div></div>
+ <p class="foot">${ico('lock',14)}点击记录后保存在本机，可随时修改</p>
+ <div class="savebar" id="savebar" role="group" aria-label="保存本时段"></div>`}`
 }
 const colors=['#147e8a','#cb6b37','#6257a1']
 function daysInView(){return Array.from({length:span},(_,n)=>move(nowSlot().date,1+n-span))}
@@ -273,7 +326,7 @@ function historyPage(){
  ${stats.some(s=>s.n)?chart(days,stats):'<div class="empty"><p>选一次分数，这里就会出现第一个点。</p><button class="primary" data-act="home">记录现在</button></div>'}
  <p class="muted chartfoot">抓挠 ${tally('scratch')}　揉搓 ${tally('rub')}　痒醒 ${tally('wake')}</p>
  <p class="muted">以上为出现次数 / 有效回答次数。分数留空或记不清时不计算均值。</p></section>
- <section class="card"><h2>每日明细</h2><p class="muted">点日期看摘要，点分数可补记。问号表示记不清，横线表示未评分。</p>
+ <section class="card"><h2>每日明细</h2><p class="muted">点日期看摘要，点对应时段的分数可修改，点横线可补记。问号表示记不清。</p>
  <div class="hist light"><span>日期</span><span>白天</span><span>晚间</span><span>夜间</span></div>
  ${days.slice().reverse().map(d=>`<div class="hist"><button class="textbtn" data-summary="${d}" style="justify-content:start">${short(d)} ${week(d)}</button>${periods.map((p,i)=>{
  const v=row(d,i).score
@@ -298,21 +351,20 @@ function settings(){
  <p class="foot">晴记 · 日常状态记录</p></div></div>`
 }
 function render(){
- $('#nav').innerHTML=[['log','log','记录'],['history','trend','回顾'],['settings','more','更多']].map(([dest,icon,title])=>`<button data-page="${dest}" ${dest===page?'aria-current="page"':''}>${ico(icon)}${title}</button>`).join('')
+ $('#nav').innerHTML=[['log','log','填写'],['history','trend','回顾'],['settings','more','更多']].map(([dest,icon,title])=>`<button data-page="${dest}" ${dest===page?'aria-current="page"':''}>${ico(icon)}${title}</button>`).join('')
  $('#main').innerHTML=page==='log'?logPage():page==='history'?historyPage():settings()
  status()
 }
 function selectScore(value){
  change('score',value)
- const v=row().score
+ const v=formRow().score
  $('.points').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(v)===b.dataset.score))
  $('.scoreTip').innerHTML=scoreTip()
- $('#slots').innerHTML=tabLabels()
 }
 function showGuide(){
  const canPick=page==='log'&&!!$('.points')
  modal('评分标准',`<p class="muted">每段回想最痒的那一刻。抓挠、痒醒和刺痛分开记。${canPick?'点一行就能填入分数。':''}</p>`+
- scale.map((s,i)=>canPick?`<button class="guide" data-pick="${i}" aria-pressed="${row().score===i}"><i>${i}</i>${s}</button>`:`<div class="guide"><i>${i}</i>${s}</div>`).join('')+
+ scale.map((s,i)=>canPick?`<button class="guide" data-pick="${i}" aria-pressed="${formRow().score===i}"><i>${i}</i>${s}</button>`:`<div class="guide"><i>${i}</i>${s}</div>`).join('')+
  '<p class="muted">例如用药前最痒时 7 分，之后降到 1 分，仍记 7 分。记不清就选「记不清」。</p>')
 }
 function showText(title,txt){
@@ -354,7 +406,16 @@ function calendarFile(){
 }
 async function action(x){
  switch(x){
- case 'close':return close()
+ case 'close':afterSave=null;return close()
+ case 'save':return saveRecord()
+ case 'edit':startDraft();status();return toast('修改后请点「保存修改」')
+ case 'cancelEdit':discard();return toast('已取消，本时段的记录未变')
+ case 'saveLeave':
+ case 'overwrite':{
+ const next=afterSave;afterSave=null;close()
+ return saveRecord(next,x==='overwrite')}
+ case 'discardLeave':{
+ const next=afterSave;close();discard();return next?.()}
  case 'home':close();return home()
  case 'dates':return showDate()
  case 'selectDate':{
@@ -371,7 +432,10 @@ async function action(x){
  case 'install':return modal('添加到主屏幕','<h3>iPhone</h3><p>用 Safari 打开页面，点分享按钮，找到「添加到主屏幕」，再点「添加」。</p><h3>安卓</h3><p>用 Chrome 打开页面，在菜单中选择「添加到主屏幕」或「安装应用」。</p><p>无需登录。建议添加后从主屏幕打开再开始记录。浏览器和主屏幕应用的存储空间可能独立，已有记录可以导出再导入。</p>')
  case 'remove':if(!rows[id()])return toast('这个时段没有记录')
  return modal('清空本时段',`<p>确定删除 ${nice(date)}${periods[period]}的全部记录吗？其他时段不受影响。</p><div class="actions"><button class="plain" data-act="close">取消</button><button class="danger" data-act="confirmRemove">确认删除</button></div>`)
- case 'confirmRemove':delete rows[id()];close();if(persist())toast('已清空这个时段');return render()
+ case 'confirmRemove':{
+ const next={...rows};delete next[id()];close()
+ if(persist(next))toast('已清空这个时段')
+ return render()}
  case 'daily':return showText('当日摘要',daily(date))
  case 'report':{const ds=daysInView();return showText('复查摘要',calc(ds).count?summary(ds):'所选时段尚无记录。')}
  case 'copy':{
@@ -382,8 +446,9 @@ async function action(x){
  case 'backup':return download(JSON.stringify({format:'qingji-v1',rows},null,2),'晴记备份-'+today()+'.json','application/json')
  case 'restore':$('#restoreFile').value='';return $('#restoreFile').click()
  case 'merge':if(imported){
- for(const [k,v] of Object.entries(imported))rows[k]={...v,...rows[k]}
- imported=null;close();if(persist())toast('已合并备份');render()
+ const next={...rows}
+ for(const [k,v] of Object.entries(imported))next[k]={...v,...rows[k]}
+ imported=null;close();if(persist(next))toast('已合并备份');render()
  }return
  }
 }
@@ -391,7 +456,7 @@ const savedTime=()=>{const s=nowSlot();return id(s.date,s.i)}
 let lastTime=savedTime()
 function updateSlot(){
  const t=savedTime()
- if(t!==lastTime&&!$('#dialog').open&&document.activeElement?.id!=='note'){
+ if(t!==lastTime&&!draft&&!$('#dialog').open&&document.activeElement?.id!=='note'){
  if(page==='log'&&id()===lastTime){date=nowSlot().date;period=nowSlot().i;render()}
  lastTime=t
  }
@@ -400,14 +465,15 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button')
  if(!b||b.disabled)return
  const a=b.dataset
+ if(['home','dates','daily'].includes(a.act))return leaveForm(()=>action(a.act))
  if(a.act)return action(a.act)
- if(a.page)return go(a.page)
- if(a.slot!==undefined){period=Number(a.slot);return render()}
- if(a.move){date=move(date,+a.move);if(date===nowSlot().date&&period>nowSlot().i)period=nowSlot().i;return render()}
+ if(a.page)return a.page===page?window.scrollTo(0,0):leaveForm(()=>go(a.page))
+ if(a.slot!==undefined)return +a.slot===period?undefined:leaveForm(()=>{period=Number(a.slot);render()})
+ if(a.move)return leaveForm(()=>{date=move(date,+a.move);if(date===nowSlot().date&&period>nowSlot().i)period=nowSlot().i;render()})
  if(a.score!==undefined)return selectScore(a.score==='?'?'?':+a.score)
  if(a.pick!==undefined){close();return selectScore(+a.pick)}
  if(a.field){
- const f=a.field,x=questions[f][1][+a.option],v=row()[f]
+ const f=a.field,x=questions[f][1][+a.option],v=formRow()[f]
  let result=x===v?null:x
  if(f==='skin'){
  const set=new Set(v||[])
@@ -424,14 +490,15 @@ document.addEventListener('click',e=>{
  return
  }
  if(a.span){span=+a.span;return render()}
- if(a.when){date=a.when;period=+a.period;return go('log')}
+ if(a.when)return leaveForm(()=>{date=a.when;period=+a.period;go('log')})
  if(a.summary)return showText('当日摘要',daily(a.summary))
 })
 document.addEventListener('input',e=>{if(e.target.id==='note')change('note',e.target.value)})
 document.addEventListener('change',e=>{if(e.target.id==='restoreFile')restore(e.target.files[0])})
 $('#close').innerHTML=ico('close')
 $('#dialog').addEventListener('click',e=>{if(e.target===$('#dialog')&&e.clientY<$('#dialog').getBoundingClientRect().top)close()})
-window.addEventListener('storage',e=>{if(!pending&&(e.key===key||e.key===null)&&read())render()})
+window.addEventListener('storage',e=>{if((e.key===key||e.key===null)&&read()&&!draft)render()})
+window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=true}})
 window.addEventListener('pageshow',updateSlot)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)updateSlot()})
 setInterval(updateSlot,60000)
